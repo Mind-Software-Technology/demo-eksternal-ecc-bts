@@ -72,8 +72,16 @@ function KonsultasiInner() {
     if (!orderNo) router.replace('/keranjang')
   }, [orderNo, router])
 
+  // Event-only orders don't go through WhatsApp consultation.
+  useEffect(() => {
+    if (order?.is_event_only) {
+      router.replace(`/bayar?order_no=${encodeURIComponent(order.order_no)}`)
+    }
+  }, [order, router])
+
   if (!authReady || !user || !orderNo) return null
   if (loading) return null
+  if (order?.is_event_only) return null
 
   if (error || !order) {
     return (

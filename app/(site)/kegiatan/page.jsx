@@ -2,24 +2,47 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { FiCalendar, FiMapPin, FiClock } from 'react-icons/fi'
-import { FaWhatsapp } from 'react-icons/fa6'
 import Page from '../../../components/layout/Page'
 import PageHero from '../../../components/sections/PageHero'
 import CTABand from '../../../components/sections/CTABand'
 import { RevealGroup, RevealItem } from '../../../components/ui/Reveal'
-import { formatEventDate } from '../../../data/format'
-import { waLink } from '../../../data/site'
+import { useAuth } from '../../../context/auth'
+import { useCart } from '../../../context/cart'
+import { formatEventDate, formatIDR } from '../../../data/format'
 import { useCategories } from '../../../hooks/useCategories'
 import { api } from '../../../lib/api'
 
 export default function Kegiatan() {
+  const router = useRouter()
+  const { user, ready: authReady } = useAuth()
+  const { addItem } = useCart()
   const categories = useCategories()
   const [events, setEvents] = useState([])
   const [active, setActive] = useState('all')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
+  const [addingId, setAddingId] = useState(null)
   const [now] = useState(() => Date.now())
+
+  const loginUrl = (redirect) => `/login?redirect=${encodeURIComponent(redirect)}`
+
+  const handleAddToCart = async (e, event) => {
+    e.preventDefault()
+    e.stopPropagation()
+    if (!authReady) return
+    if (!user) {
+      router.push(loginUrl('/kegiatan'))
+      return
+    }
+    setAddingId(event.id)
+    try {
+      await addItem(event.id, 1, 'event')
+    } finally {
+      setAddingId(null)
+    }
+  }
 
   useEffect(() => {
     api.events
@@ -44,54 +67,80 @@ export default function Kegiatan() {
     [filtered, now],
   )
 
-  const renderCard = (e, isPast) => (
-    <RevealItem key={e.id} className="event-card__wrap">
-      <article className="event-card" data-accent={e.category?.accent}>
-        <div className="event-card__media">
-          {e.flyer_url ? (
-            <img src={e.flyer_url} alt={e.title} loading="lazy" />
-          ) : (
-            <FiCalendar className="event-card__media-fallback" aria-hidden="true" />
-          )}
-          <span className={`event-card__status ${isPast ? 'is-past' : 'is-upcoming'}`}>
-            {isPast ? 'Selesai' : 'Akan Datang'}
-          </span>
-          {e.category && <span className="event-card__cat">{e.category.title}</span>}
-        </div>
-        <div className="event-card__body">
-          {/* Stretched link: judulnya saja yang jadi <a>, tapi ::after-nya
-              menutupi seluruh kartu — jadi kartu bisa diklik tanpa membuat
-              <a> bersarang di dalam tombol WhatsApp di bawah. */}
-          <h3>
-            <Link href={`/kegiatan/${e.id}`} className="event-card__link">
-              {e.title}
-            </Link>
-          </h3>
-          <div className="event-card__meta">
-            {e.starts_at && (
-              <span>
-                <FiClock /> {formatEventDate(e.starts_at)} WIB
+  const renderCard = (e, isPast) => {
+    const canRegister = !isPast && Boolean(e.can_register)
+    const isFull = !isPast && Boolean(e.is_full)
+    const statusLabel = isPast ? 'Selesai' : isFull ? 'Habis' : 'Akan Datang'
+    const statusClass = isPast ? 'is-past' : isFull ? 'is-full' : 'is-upcoming'
+    const disabledLabel = isFull
+      ? 'Habis'
+      : isPast
+        ? 'Acara Selesai'
+        : 'Pendaftaran Ditutup'
+
+    return (
+      <RevealItem key={e.id} className="event-card__wrap">
+        <article className={`event-card ${isFull ? 'event-card--full' : ''}`} data-accent={e.category?.accent}>
+          <div className="event-card__media">
+            {e.flyer_url ? (
+              <img src={e.flyer_url} alt={e.title} loading="lazy" />
+            ) : (
+              <FiCalendar className="event-card__media-fallback" aria-hidden="true" />
+            )}
+            <span className={`event-card__status ${statusClass}`}>
+              {statusLabel}
+            </span>
+            {e.category && <span className="event-card__cat">{e.category.title}</span>}
+          </div>
+          <div className="event-card__body">
+            {/* Stretched link: judulnya saja yang jadi <a>, tapi ::after-nya
+                menutupi seluruh kartu — jadi kartu bisa diklik tanpa membuat
+                <a> bersarang di dalam tombol aksi di bawah. */}
+            <h3>
+              <Link href={`/kegiatan/${e.id}`} className="event-card__link">
+                {e.title}
+              </Link>
+            </h3>
+            <div className="event-card__meta">
+              {e.starts_at && (
+                <span>
+                  <FiClock /> {formatEventDate(e.starts_at)} WIB
+                </span>
+              )}
+              {e.location && (
+                <span>
+                  <FiMapPin /> {e.location}
+                </span>
+              )}
+            </div>
+            {e.quota != null && (
+              <span className={`event-card__spots ${isFull ? 'event-card__spots--full' : ''}`}>
+                {isFull ? 'Kuota Habis' : `Sisa ${e.spots_left} dari ${e.quota} kursi`}
               </span>
             )}
-            {e.location && (
-              <span>
-                <FiMapPin /> {e.location}
+            <p className={`event-card__price ${e.price === 0 ? 'event-card__price--free' : ''}`}>
+              {e.price > 0 ? formatIDR(e.price) : 'Gratis'}
+            </p>
+            {e.description && <p className="event-card__desc">{e.description}</p>}
+            {canRegister ? (
+              <button
+                type="button"
+                onClick={(ev) => handleAddToCart(ev, e)}
+                disabled={addingId === e.id}
+                className="btn btn--primary btn--sm"
+              >
+                {addingId === e.id ? 'Mendaftar…' : 'Daftar Sekarang'}
+              </button>
+            ) : (
+              <span className="btn btn--disabled btn--sm">
+                {disabledLabel}
               </span>
             )}
           </div>
-          {e.description && <p className="event-card__desc">{e.description}</p>}
-          <a
-            href={waLink(`Halo ECC, saya ingin bertanya tentang kegiatan "${e.title}".`)}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="btn btn--wa btn--sm"
-          >
-            <FaWhatsapp /> Tanya via WhatsApp
-          </a>
-        </div>
-      </article>
-    </RevealItem>
-  )
+        </article>
+      </RevealItem>
+    )
+  }
 
   return (
     <Page title="Kegiatan — ECC">

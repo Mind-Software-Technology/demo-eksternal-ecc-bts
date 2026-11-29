@@ -21,6 +21,7 @@ import {
 import { FaQrcode, FaUniversity, FaWallet, FaStore, FaMoneyBillWave } from 'react-icons/fa'
 import Page from '../../components/layout/Page'
 import BrandMark from '../../components/layout/BrandMark'
+import CheckoutSteps from '../../components/layout/CheckoutSteps'
 import { useCart } from '../../context/cart'
 import { useAuth, loginUrl } from '../../context/auth'
 import { useSiteConfig } from '../../hooks/useSiteConfig'
@@ -515,21 +516,37 @@ function PaymentInner() {
   }
 
   if (isPaid) {
+    const isFreeEvent = order.is_event_only && total === 0
     return (
-      <Page title="Pembayaran Berhasil — ECC-BTS">
+      <Page title={isFreeEvent ? 'Pendaftaran Berhasil — ECC-BTS' : 'Pembayaran Berhasil — ECC-BTS'}>
         <div className="pay-done">
           <FiCheckCircle className="pay-done__ic" />
-          <h1>Pembayaran Berhasil</h1>
+          <h1>{isFreeEvent ? 'Pendaftaran Berhasil' : 'Pembayaran Berhasil'}</h1>
           <p>
-            Terima kasih! Pembayaran Anda untuk invoice <b>#{order.order_no}</b> telah
-            kami terima. Tim ECC-BTS akan segera menghubungi Anda.
+            {isFreeEvent ? (
+              <>
+                Terima kasih! Pendaftaran kegiatan Anda untuk invoice <b>#{order.order_no}</b>{' '}
+                telah kami konfirmasi. Tim ECC-BTS akan segera menghubungi Anda.
+              </>
+            ) : order.is_event_only ? (
+              <>
+                Terima kasih! Pembayaran pendaftaran kegiatan untuk invoice{' '}
+                <b>#{order.order_no}</b> telah kami terima. Tim ECC-BTS akan segera menghubungi
+                Anda.
+              </>
+            ) : (
+              <>
+                Terima kasih! Pembayaran Anda untuk invoice <b>#{order.order_no}</b> telah kami
+                terima. Tim ECC-BTS akan segera menghubungi Anda.
+              </>
+            )}
           </p>
           <div className="pay-done__actions">
             <Link href="/riwayat-pembayaran" className="btn btn--blue btn--lg">
               Lihat Riwayat Pembayaran
             </Link>
-            <Link href="/produk" className="btn btn--outline btn--lg">
-              Lihat Layanan Lain
+            <Link href={order.is_event_only ? '/kegiatan' : '/produk'} className="btn btn--outline btn--lg">
+              {order.is_event_only ? 'Lihat Kegiatan Lain' : 'Lihat Layanan Lain'}
             </Link>
           </div>
         </div>
@@ -768,6 +785,8 @@ function PaymentInner() {
               <FiGlobe /> Bahasa Indonesia
             </span>
           </header>
+
+          {order.is_event_only && <CheckoutSteps active={2} eventOnly />}
 
           <div className="pay-amount">
             <span className="pay-amount__due">

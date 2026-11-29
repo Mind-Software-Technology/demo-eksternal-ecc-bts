@@ -11,7 +11,7 @@ import { useCart } from '../../../context/cart'
 import { useAuth, loginUrl } from '../../../context/auth'
 import { api } from '../../../lib/api'
 import { setCachedOrder } from '../../../lib/checkoutOrderCache'
-import { takeSelectedCartItemIds } from '../../../lib/checkoutSelectionCache'
+import { peekSelectedCartItemIds, takeSelectedCartItemIds } from '../../../lib/checkoutSelectionCache'
 
 /**
  * Checkout step 1 — collect orderer info and create the order. From here the
@@ -86,6 +86,15 @@ function OrdererDataInner() {
   if (isEdit && orderLoading) return null
   if (!isEdit && (!ready || detailed.length === 0)) return null
 
+  const peekedIds = isEdit ? null : peekSelectedCartItemIds()
+  const checkoutItems =
+    peekedIds && peekedIds.length > 0
+      ? detailed.filter((it) => peekedIds.includes(it.cartItemId))
+      : detailed
+  const isEventOnly =
+    !isEdit && checkoutItems.length > 0 && checkoutItems.every((it) => it.itemType === 'event')
+  const isFreeOnly = isEventOnly && checkoutItems.every((it) => (it.price ?? 0) === 0)
+
   if (isEdit && orderError) {
     return (
       <Page title="Pesanan Tidak Ditemukan — ECC-BTS">
@@ -127,7 +136,16 @@ function OrdererDataInner() {
           ...(cartItemIds && cartItemIds.length > 0 ? { cart_item_ids: cartItemIds } : {}),
         })
         setCachedOrder(created)
-        router.push(`/bayar/upload?order_no=${encodeURIComponent(created.order_no)}`)
+        if (created.status === 'paid') {
+          // Free event-only order — already paid, go to success
+          router.push(`/bayar?order_no=${encodeURIComponent(created.order_no)}`)
+        } else if (created.status === 'pending') {
+          // Event-only order with price — skip upload & consultation, go directly to payment
+          router.push(`/bayar?order_no=${encodeURIComponent(created.order_no)}`)
+        } else {
+          // Service order or mixed — go through upload flow
+          router.push(`/bayar/upload?order_no=${encodeURIComponent(created.order_no)}`)
+        }
       }
     } catch (err) {
       setError(err.message || 'Gagal menyimpan data pemesan. Coba lagi.')
@@ -147,7 +165,7 @@ function OrdererDataInner() {
             </span>
           </header>
 
-          <CheckoutSteps active={1} />
+          <CheckoutSteps active={1} eventOnly={isEventOnly} />
 
           {error && <p className="auth-modal__error">{error}</p>}
 
@@ -165,8 +183,11 @@ function OrdererDataInner() {
 
           {!isEdit && (
             <p className="pay-section-hint">
-              Setelah ini Anda akan diarahkan untuk mengunggah file/dokumen pesanan, lalu
-              konsultasi singkat lewat WhatsApp.
+              {isFreeOnly
+                ? 'Pendaftaran kegiatan gratis akan langsung dikonfirmasi setelah data pemesan disimpan.'
+                : isEventOnly
+                  ? 'Setelah ini Anda akan langsung diarahkan ke halaman pembayaran.'
+                  : 'Setelah ini Anda akan diarahkan untuk mengunggah file/dokumen pesanan, lalu konsultasi singkat lewat WhatsApp.'}
             </p>
           )}
 
@@ -175,7 +196,11 @@ function OrdererDataInner() {
               ? 'Menyimpan…'
               : isEdit
                 ? 'Simpan & Kembali ke Pembayaran'
-                : 'Lanjut Unggah File'}{' '}
+                : isFreeOnly
+                  ? 'Konfirmasi Pendaftaran'
+                  : isEventOnly
+                    ? 'Lanjut ke Pembayaran'
+                    : 'Lanjut Unggah File'}{' '}
             {!busy && <FiArrowRight />}
           </button>
 

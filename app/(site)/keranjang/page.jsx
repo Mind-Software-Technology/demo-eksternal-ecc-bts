@@ -10,6 +10,7 @@ import Reveal from '../../../components/ui/Reveal'
 import { useCart } from '../../../context/cart'
 import { useAuth, loginUrl } from '../../../context/auth'
 import { setSelectedCartItemIds } from '../../../lib/checkoutSelectionCache'
+import { formatIDR } from '../../../data/format'
 
 export default function Cart() {
   const { detailed, removeItem, setQty } = useCart()
@@ -57,6 +58,15 @@ export default function Cart() {
 
   const selectedItems = detailed.filter((it) => !deselected.has(it.cartItemId))
   const allSelected = selectedItems.length === detailed.length && detailed.length > 0
+  const allEvents = selectedItems.length > 0 && selectedItems.every((it) => it.itemType === 'event')
+  const eventTotal = selectedItems
+    .filter((it) => it.itemType === 'event')
+    .reduce((sum, it) => sum + it.lineTotal, 0)
+  const hasBlockedEvent = selectedItems.some(
+    (it) =>
+      it.itemType === 'event' &&
+      (!it.canRegister || (it.spotsLeft !== null && it.qty > it.spotsLeft)),
+  )
 
   const toggleSelectAll = () => {
     setDeselected(allSelected ? new Set(detailed.map((it) => it.cartItemId)) : new Set())
@@ -112,6 +122,15 @@ export default function Cart() {
 
                 {detailed.map((it) => {
                   const checked = !deselected.has(it.cartItemId)
+                  const isEvent = it.itemType === 'event'
+                  const itemLink = isEvent ? `/kegiatan/${it.eventId}` : `/produk/${it.slug}`
+                  const eventQuotaExceeded =
+                    isEvent && it.spotsLeft !== null && it.qty > it.spotsLeft
+                  const eventClosed = isEvent && !it.canRegister
+                  const plusDisabled =
+                    qtyPending.has(it.cartItemId) ||
+                    (isEvent &&
+                      (!it.canRegister || (it.spotsLeft !== null && it.qty >= it.spotsLeft)))
                   return (
                     <div
                       className={`cart-item ${checked ? '' : 'cart-item--unselected'}`}
@@ -126,19 +145,41 @@ export default function Cart() {
                           aria-label={`Pilih ${it.title}`}
                         />
                       </label>
-                      <Link href={`/produk/${it.slug}`} className="cart-item__thumb">
-                        <img
-                          src={it.image}
-                          alt={it.imageAlt || it.title}
-                          loading="lazy"
-                          decoding="async"
-                        />
+                      <Link href={itemLink} className="cart-item__thumb">
+                        {it.image && (
+                          <img
+                            src={it.image}
+                            alt={it.imageAlt || it.title}
+                            loading="lazy"
+                            decoding="async"
+                          />
+                        )}
                       </Link>
                       <div className="cart-item__info">
-                        <Link href={`/produk/${it.slug}`} className="cart-item__title">
+                        <Link href={itemLink} className="cart-item__title">
                           {it.title}
                         </Link>
-                        <span className="cart-item__tag">{it.tagline}</span>
+                        {isEvent ? (
+                          <span className="cart-item__tag">
+                            Kegiatan{it.spotsLeft !== null ? ` · Sisa ${it.spotsLeft} kursi` : ''}
+                          </span>
+                        ) : (
+                          it.tagline && <span className="cart-item__tag">{it.tagline}</span>
+                        )}
+                        {isEvent && (
+                          <span
+                            className={`cart-item__price ${it.price === 0 ? 'cart-item__price--free' : ''}`}
+                          >
+                            {it.price > 0 ? formatIDR(it.price) : 'Gratis'}
+                          </span>
+                        )}
+                        {(eventClosed || eventQuotaExceeded) && (
+                          <span className="cart-item__warn">
+                            {eventClosed
+                              ? 'Kuota habis atau pendaftaran ditutup'
+                              : `Melebihi sisa kuota (${it.spotsLeft} kursi)`}
+                          </span>
+                        )}
                       </div>
                       <div className="cart-item__controls">
                         <div className="qty-stepper" aria-label="Jumlah">
@@ -154,7 +195,7 @@ export default function Cart() {
                           <button
                             type="button"
                             aria-label={`Tambah jumlah ${it.title}`}
-                            disabled={qtyPending.has(it.cartItemId)}
+                            disabled={plusDisabled}
                             onClick={() => changeQty(it.cartItemId, it.qty + 1)}
                           >
                             <FiPlus />
@@ -178,22 +219,45 @@ export default function Cart() {
               <Reveal className="cart-summary" delay={0.1}>
                 <h3>Ringkasan Pesanan</h3>
                 <div className="cart-summary__row">
-                  <span>Layanan dipilih</span>
+                  <span>Item dipilih</span>
                   <b>{selectedItems.length} dari {detailed.length}</b>
                 </div>
                 <div className="cart-summary__row cart-summary__row--total">
                   <span>Total</span>
-                  <b>Setelah konsultasi</b>
+                  {allEvents ? (
+                    <b className="cart-summary__total">
+                      {eventTotal > 0 ? formatIDR(eventTotal) : 'Gratis'}
+                    </b>
+                  ) : eventTotal > 0 ? (
+                    <div style={{ textAlign: 'right' }}>
+                      <b className="cart-summary__total">{formatIDR(eventTotal)}</b>
+                      <div className="cart-summary__note" style={{ margin: '0.2rem 0 0' }}>
+                        + harga layanan setelah konsultasi
+                      </div>
+                    </div>
+                  ) : (
+                    <b className="cart-summary__note" style={{ margin: 0 }}>
+                      Setelah konsultasi
+                    </b>
+                  )}
                 </div>
-                <p className="cart-summary__note">
-                  Harga tiap naskah berbeda, jadi ditentukan lewat konsultasi WhatsApp
-                  setelah Anda memesan. Anda baru membayar setelah menyetujui penawaran.
-                </p>
+                {!allEvents && (
+                  <p className="cart-summary__note">
+                    Harga tiap naskah berbeda, jadi ditentukan lewat konsultasi WhatsApp
+                    setelah Anda memesan. Anda baru membayar setelah menyetujui penawaran.
+                  </p>
+                )}
+                {hasBlockedEvent && (
+                  <p className="cart-item__warn" style={{ marginTop: '0.6rem' }}>
+                    Ada kegiatan terpilih yang kuotanya habis atau melebihi sisa kursi.
+                    Hapus centang atau kurangi jumlah untuk melanjutkan.
+                  </p>
+                )}
                 <button
                   type="button"
                   className="btn btn--primary btn--block btn--lg"
                   onClick={checkout}
-                  disabled={selectedItems.length === 0}
+                  disabled={selectedItems.length === 0 || hasBlockedEvent}
                 >
                   Pesan Sekarang
                 </button>
