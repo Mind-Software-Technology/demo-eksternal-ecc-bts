@@ -387,12 +387,15 @@
   overflow: hidden;
   box-shadow: var(--shadow-card);
 }
+.event-detail__media:has(img) {
+  display: block;
+  aspect-ratio: auto;
+  background: #fff;
+}
 .event-detail__media img {
-  position: absolute;
-  inset: 0;
+  display: block;
   width: 100%;
-  height: 100%;
-  object-fit: cover;
+  height: auto;
 }
 .event-detail__media-fallback {
   font-size: 4rem;
@@ -1314,6 +1317,19 @@
 .product-card__body .rating {
   margin-top: 0.7rem;
 }
+.product-card__price {
+  margin-top: 0.5rem;
+  font-weight: 700;
+  font-size: 0.95rem;
+  color: var(--ink);
+}
+.product-card__price-note {
+  display: block;
+  margin-top: 0.15rem;
+  font-size: 0.76rem;
+  font-weight: 400;
+  color: var(--ink-soft);
+}
 .product-card__foot {
   margin-top: auto;
   padding-top: 1rem;
@@ -1347,6 +1363,12 @@
 }
 .product-detail__rating {
   margin-top: 0.8rem;
+}
+.product-detail__price {
+  margin-top: 0.7rem;
+  font-size: 1.4rem;
+  font-weight: 800;
+  color: var(--ink);
 }
 .product-detail__quote-note {
   display: flex;
