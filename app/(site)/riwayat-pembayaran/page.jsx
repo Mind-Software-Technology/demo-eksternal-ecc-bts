@@ -294,7 +294,13 @@ export default function PaymentHistory() {
                             getUrl={(a) => api.orders.attachmentFileUrl(o.order_no, it.id, a.id)}
                             className="pay-record__attachment"
                           />
-                          <b>{it.line_total != null ? formatIDR(it.line_total) : '—'}</b>
+                          <b>
+                            {it.line_total != null
+                              ? it.line_total === 0 && it.item_type === 'event'
+                                ? 'Gratis'
+                                : formatIDR(it.line_total)
+                              : '—'}
+                          </b>
                         </span>
                       </li>
                     ))}
@@ -303,7 +309,14 @@ export default function PaymentHistory() {
                   <div className="pay-record__foot">
                     <span className="pay-record__method">Order #{o.order_no}</span>
                     <span className="pay-record__total">
-                      Total <b>{o.total != null ? formatIDR(o.total) : 'Menunggu penawaran'}</b>
+                      Total{' '}
+                      <b>
+                        {o.total != null
+                          ? o.total === 0
+                            ? 'Gratis'
+                            : formatIDR(o.total)
+                          : 'Menunggu penawaran'}
+                      </b>
                     </span>
                   </div>
 
@@ -349,6 +362,16 @@ export default function PaymentHistory() {
                       >
                         Lanjutkan Pembayaran
                       </Link>
+                      {o.is_event_only && (
+                        <button
+                          type="button"
+                          className="btn btn--outline btn--sm"
+                          onClick={() => declineQuote(o.order_no)}
+                          disabled={decliningNo === o.order_no}
+                        >
+                          {decliningNo === o.order_no ? 'Memproses…' : 'Batalkan Pendaftaran'}
+                        </button>
+                      )}
                     </div>
                   )}
 

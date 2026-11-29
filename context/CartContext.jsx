@@ -56,16 +56,16 @@ export function CartProvider({ children }) {
     return () => clearTimeout(t)
   }, [toast])
 
-  const addItem = useCallback(async (serviceId, qty = 1) => {
+  const addItem = useCallback(async (id, qty = 1, type = 'service') => {
     try {
-      const data = await api.cart.addItem(serviceId, qty)
+      const body = type === 'event' ? { event_id: id, qty } : { service_id: id, qty }
+      const data = await api.cart.addItem(body)
       setCart(data)
-      const item = data.items?.find((it) => it.service_id === serviceId)
-      setToast(
-        item?.service?.title
-          ? `${item.service.title} ditambahkan ke keranjang`
-          : 'Ditambahkan ke keranjang',
+      const item = data.items?.find((it) =>
+        type === 'event' ? it.event_id === id : it.service_id === id,
       )
+      const title = type === 'event' ? item?.event?.title : item?.service?.title
+      setToast(title ? `${title} ditambahkan ke keranjang` : 'Ditambahkan ke keranjang')
     } catch (e) {
       setToast(e.message || 'Gagal menambahkan ke keranjang')
     }
@@ -102,18 +102,28 @@ export function CartProvider({ children }) {
   // Resolve raw cart items into the shape pages render.
   const detailed = useMemo(
     () =>
-      (cart.items || []).map((it) => ({
-        cartItemId: it.id,
-        serviceId: it.service_id,
-        slug: it.service?.slug,
-        title: it.service?.title,
-        tagline: it.service?.tagline,
-        image: it.service?.image_url,
-        imageAlt: it.service?.image_alt,
-        accent: it.service?.accent,
-        qty: it.qty,
-        requiresAttachment: it.service?.requires_attachment ?? false,
-      })),
+      (cart.items || []).map((it) => {
+        const isEvent = it.item_type === 'event'
+        return {
+          cartItemId: it.id,
+          serviceId: it.service_id,
+          eventId: it.event_id,
+          itemType: it.item_type || 'service',
+          slug: isEvent ? null : it.service?.slug,
+          title: isEvent ? (it.event?.title ?? '…') : (it.service?.title ?? '…'),
+          tagline: isEvent ? null : it.service?.tagline,
+          image: isEvent ? (it.event?.flyer_url ?? null) : (it.service?.image_url ?? null),
+          imageAlt: isEvent ? (it.event?.title ?? '') : (it.service?.image_alt ?? ''),
+          accent: isEvent ? null : it.service?.accent,
+          qty: it.qty,
+          price: it.price ?? 0,
+          lineTotal: it.line_total ?? 0,
+          requiresAttachment: isEvent ? false : (it.service?.requires_attachment ?? false),
+          // Event-specific
+          spotsLeft: isEvent ? (it.event?.spots_left ?? null) : null,
+          canRegister: isEvent ? (it.event?.can_register ?? true) : true,
+        }
+      }),
     [cart.items],
   )
 

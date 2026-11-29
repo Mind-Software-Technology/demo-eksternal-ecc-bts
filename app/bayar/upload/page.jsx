@@ -69,6 +69,14 @@ function UploadInner() {
     if (!orderNo) router.replace('/keranjang')
   }, [orderNo, router])
 
+  // Event-only orders don't require file uploads — skip straight to payment.
+  const uploadableItems = (order?.items || []).filter((it) => it.item_type !== 'event')
+  useEffect(() => {
+    if (order && uploadableItems.length === 0) {
+      router.replace(`/bayar?order_no=${encodeURIComponent(order.order_no)}`)
+    }
+  }, [order, uploadableItems.length, router])
+
   // Revoke preview object URLs on unmount so they don't leak memory.
   useEffect(() => {
     return () => {
@@ -79,6 +87,7 @@ function UploadInner() {
 
   if (!authReady || !user || !orderNo) return null
   if (loading) return null
+  if (order && uploadableItems.length === 0) return null
 
   if (loadError || !order) {
     return (
@@ -210,7 +219,7 @@ function UploadInner() {
     router.push(`/bayar/konsultasi?order_no=${encodeURIComponent(order.order_no)}`)
   }
 
-  const missingRequired = order.items.find((it) => {
+  const missingRequired = uploadableItems.find((it) => {
     if (!it.requires_attachment) return false
     const uploaded = it.attachments_count ?? (it.has_attachment ? 1 : 0)
     const queued = (pending[it.id] || []).length
@@ -244,7 +253,7 @@ function UploadInner() {
             dilanjutkan setelah file untuk layanan yang membutuhkannya sudah diunggah.
           </p>
 
-          {order.items.map((it) => {
+          {uploadableItems.map((it) => {
             const uploaded = it.attachments ?? (it.has_attachment
               ? [{ id: null, original_name: it.attachment_original_name }]
               : [])
