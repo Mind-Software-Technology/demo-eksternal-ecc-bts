@@ -12,12 +12,15 @@ import {
   FiDownload,
   FiUploadCloud,
   FiStar,
+  FiCalendar,
+  FiMapPin,
+  FiTag,
 } from 'react-icons/fi'
 import Page from '../../../components/layout/Page'
 import PageHero from '../../../components/sections/PageHero'
 import Reveal from '../../../components/ui/Reveal'
 import FileListDropdown from '../../../components/ui/FileListDropdown'
-import { formatIDR } from '../../../data/format'
+import { formatEventDate, formatIDR } from '../../../data/format'
 import { useAuth, loginUrl } from '../../../context/auth'
 import { api } from '../../../lib/api'
 import { setCachedOrder } from '../../../lib/checkoutOrderCache'
@@ -273,11 +276,42 @@ export default function PaymentHistory() {
                   <ul className="pay-record__items">
                     {(o.items || []).map((it) => (
                       <li key={it.id}>
-                        <span>
-                          {it.title_snapshot}
-                          {it.qty > 1 && <em> × {it.qty}</em>}
+                        <span className="pay-record__item-main">
+                          <span>
+                            {it.title_snapshot}
+                            {it.qty > 1 && <em> × {it.qty}</em>}
+                          </span>
+                          {it.item_type === 'event' && it.event && (
+                            <span className="pay-record__event-meta">
+                              {it.event.starts_at && (
+                                <span>
+                                  <FiCalendar /> {formatEventDate(it.event.starts_at)} WIB
+                                </span>
+                              )}
+                              {it.event.location && (
+                                <span>
+                                  <FiMapPin /> {it.event.location}
+                                </span>
+                              )}
+                            </span>
+                          )}
                         </span>
                         <span className="pay-record__item-right">
+                          {it.ticket && it.ticket.status !== 'cancelled' && (
+                            <>
+                              {it.ticket.status === 'checked_in' && (
+                                <span className="pay-record__checkin-badge">
+                                  <FiCheckCircle /> Sudah Check-in
+                                </span>
+                              )}
+                              <Link
+                                href={`/tiket/${encodeURIComponent(it.ticket.ticket_code)}`}
+                                className="pay-record__ticket-btn"
+                              >
+                                <FiTag /> E-Tiket ({it.ticket.ticket_code})
+                              </Link>
+                            </>
+                          )}
                           <FileListDropdown
                             label="Hasil"
                             singleLabel="Hasil Siap — Unduh"
@@ -376,6 +410,12 @@ export default function PaymentHistory() {
                   )}
 
                   {o.can_review && <TestimonialForm order={o} onSubmitted={refreshOrders} />}
+                  {o.status === 'paid' && o.has_event_items && !o.can_review && !o.has_testimonial && (
+                    <p className="pay-record__note">
+                      Testimoni kegiatan dapat diisi setelah Anda check-in di lokasi atau setelah
+                      kegiatan berakhir.
+                    </p>
+                  )}
                   {o.has_testimonial && <p className="pay-record__thanks">Terima kasih atas testimoni Anda.</p>}
 
                   {o.status === 'awaiting_payment' && (

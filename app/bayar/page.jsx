@@ -267,6 +267,25 @@ function PaymentInner() {
     return () => clearInterval(interval)
   }, [order])
 
+  // Refresh the order once Midtrans polling hits a terminal paid status so
+  // any newly issued event E-Tickets are immediately available in state.
+  useEffect(() => {
+    if (!order?.order_no || !payment || !TERMINAL_OK.includes(payment.transaction_status)) {
+      return
+    }
+    if (order.status === 'paid') return
+    let cancelled = false
+    api.orders
+      .show(order.order_no)
+      .then((fresh) => {
+        if (!cancelled) setOrder(fresh)
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [order?.order_no, order?.status, payment])
+
   if (!authReady || !user || !orderNo || orderLoading) return null
 
   if (orderError) {
@@ -517,22 +536,26 @@ function PaymentInner() {
 
   if (isPaid) {
     const isFreeEvent = order.is_event_only && total === 0
+    const issuedTickets = (order.items || [])
+      .map((it) => (it.ticket ? { ...it.ticket, title: it.title_snapshot } : null))
+      .filter(Boolean)
+    const hasTickets = issuedTickets.length > 0
+
     return (
       <Page title={isFreeEvent ? 'Pendaftaran Berhasil — ECC-BTS' : 'Pembayaran Berhasil — ECC-BTS'}>
         <div className="pay-done">
           <FiCheckCircle className="pay-done__ic" />
           <h1>{isFreeEvent ? 'Pendaftaran Berhasil' : 'Pembayaran Berhasil'}</h1>
           <p>
-            {isFreeEvent ? (
+            {hasTickets ? (
+              <>
+                Terima kasih! Pendaftaran kegiatan Anda untuk invoice <b>#{order.order_no}</b>{' '}
+                telah terkonfirmasi dan E-Tiket Anda sudah terbit.
+              </>
+            ) : isFreeEvent ? (
               <>
                 Terima kasih! Pendaftaran kegiatan Anda untuk invoice <b>#{order.order_no}</b>{' '}
                 telah kami konfirmasi. Tim ECC-BTS akan segera menghubungi Anda.
-              </>
-            ) : order.is_event_only ? (
-              <>
-                Terima kasih! Pembayaran pendaftaran kegiatan untuk invoice{' '}
-                <b>#{order.order_no}</b> telah kami terima. Tim ECC-BTS akan segera menghubungi
-                Anda.
               </>
             ) : (
               <>
@@ -541,7 +564,37 @@ function PaymentInner() {
               </>
             )}
           </p>
+
+          {hasTickets && (
+            <div className="pay-done__tickets">
+              {issuedTickets.map((t) => (
+                <div className="pay-done__ticket" key={t.ticket_code}>
+                  <div>
+                    <span className="pay-done__ticket-title">{t.title}</span>
+                    <span className="pay-done__ticket-meta">
+                      Kode Tiket: <b>{t.ticket_code}</b> &bull; {t.qty} peserta
+                    </span>
+                  </div>
+                  <Link
+                    href={`/tiket/${encodeURIComponent(t.ticket_code)}`}
+                    className="btn btn--primary btn--sm"
+                  >
+                    Lihat E-Tiket
+                  </Link>
+                </div>
+              ))}
+            </div>
+          )}
+
           <div className="pay-done__actions">
+            {issuedTickets.length === 1 && (
+              <Link
+                href={`/tiket/${encodeURIComponent(issuedTickets[0].ticket_code)}`}
+                className="btn btn--primary btn--lg"
+              >
+                Lihat E-Tiket
+              </Link>
+            )}
             <Link href="/riwayat-pembayaran" className="btn btn--blue btn--lg">
               Lihat Riwayat Pembayaran
             </Link>
