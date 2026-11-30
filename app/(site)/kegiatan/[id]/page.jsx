@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
-import { FiCalendar, FiMapPin, FiClock, FiArrowLeft } from 'react-icons/fi'
+import { FiCalendar, FiMapPin, FiClock, FiArrowLeft, FiCheckCircle, FiTag } from 'react-icons/fi'
 import Page from '../../../../components/layout/Page'
 import PageHero from '../../../../components/sections/PageHero'
 import CTABand from '../../../../components/sections/CTABand'
@@ -81,7 +81,7 @@ export default function EventDetail() {
     return () => {
       cancelled = true
     }
-  }, [id])
+  }, [id, user?.id])
 
   // Kegiatan tidak ada atau sudah dinonaktifkan admin → balik ke daftar.
   useEffect(() => {
@@ -191,10 +191,27 @@ export default function EventDetail() {
               </div>
             )}
 
+            {event.my_ticket && (
+              <div className="event-detail__ticket-banner">
+                <div>
+                  <strong>
+                    <FiCheckCircle /> Anda sudah terdaftar ({event.my_ticket.qty} kursi)
+                  </strong>
+                  <span>Kode Tiket: {event.my_ticket.ticket_code}</span>
+                </div>
+                <Link
+                  href={`/tiket/${encodeURIComponent(event.my_ticket.ticket_code)}`}
+                  className="btn btn--blue btn--sm"
+                >
+                  <FiTag /> Lihat E-Tiket
+                </Link>
+              </div>
+            )}
+
             {canRegister ? (
               <div className="product-detail__actions">
                 <button type="button" onClick={orderNow} disabled={Boolean(busy)} className="btn btn--primary btn--lg">
-                  {busy === 'order' ? 'Memproses…' : 'Daftar Sekarang'}
+                  {busy === 'order' ? 'Memproses…' : event.my_ticket ? 'Daftar Kursi Tambahan' : 'Daftar Sekarang'}
                 </button>
                 <button type="button" onClick={addToCart} disabled={Boolean(busy)} className="btn btn--outline btn--lg">
                   {busy === 'cart' ? 'Menambahkan…' : 'Tambah ke Keranjang'}

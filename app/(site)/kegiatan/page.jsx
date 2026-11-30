@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { FiCalendar, FiMapPin, FiClock } from 'react-icons/fi'
+import { FiCalendar, FiMapPin, FiClock, FiCheckCircle, FiTag } from 'react-icons/fi'
 import Page from '../../../components/layout/Page'
 import PageHero from '../../../components/sections/PageHero'
 import CTABand from '../../../components/sections/CTABand'
@@ -45,12 +45,22 @@ export default function Kegiatan() {
   }
 
   useEffect(() => {
+    let cancelled = false
     api.events
       .list()
-      .then(setEvents)
-      .catch((e) => setError(e.message))
-      .finally(() => setLoading(false))
-  }, [])
+      .then((data) => {
+        if (!cancelled) setEvents(data)
+      })
+      .catch((e) => {
+        if (!cancelled) setError(e.message)
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [user?.id])
 
   const filters = [{ slug: 'all', title: 'Semua' }, ...categories]
 
@@ -68,6 +78,7 @@ export default function Kegiatan() {
   )
 
   const renderCard = (e, isPast) => {
+    const myTicket = e.my_ticket
     const canRegister = !isPast && Boolean(e.can_register)
     const isFull = !isPast && Boolean(e.is_full)
     const statusLabel = isPast ? 'Selesai' : isFull ? 'Habis' : 'Akan Datang'
@@ -121,8 +132,32 @@ export default function Kegiatan() {
             <p className={`event-card__price ${e.price === 0 ? 'event-card__price--free' : ''}`}>
               {e.price > 0 ? formatIDR(e.price) : 'Gratis'}
             </p>
+            {myTicket && (
+              <span className="event-card__registered">
+                <FiCheckCircle /> Sudah Terdaftar ({myTicket.qty} kursi)
+              </span>
+            )}
             {e.description && <p className="event-card__desc">{e.description}</p>}
-            {canRegister ? (
+            {myTicket ? (
+              <div className="event-card__actions">
+                <Link
+                  href={`/tiket/${encodeURIComponent(myTicket.ticket_code)}`}
+                  className="btn btn--blue btn--sm"
+                >
+                  <FiTag /> Lihat E-Tiket
+                </Link>
+                {canRegister && (
+                  <button
+                    type="button"
+                    onClick={(ev) => handleAddToCart(ev, e)}
+                    disabled={addingId === e.id}
+                    className="btn btn--outline btn--sm"
+                  >
+                    {addingId === e.id ? 'Menambah…' : '+ Kursi'}
+                  </button>
+                )}
+              </div>
+            ) : canRegister ? (
               <button
                 type="button"
                 onClick={(ev) => handleAddToCart(ev, e)}

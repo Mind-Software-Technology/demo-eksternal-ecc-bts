@@ -31,11 +31,11 @@ function OrdererDataInner() {
   const { user, ready: authReady } = useAuth()
   const router = useRouter()
 
-  const [guest, setGuest] = useState({ guest_name: '' })
+  const [guest, setGuest] = useState({ guest_name: '', guest_phone: '' })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
 
-  const [, setOrder] = useState(null)
+  const [order, setOrder] = useState(null)
   const [orderLoading, setOrderLoading] = useState(isEdit)
   const [orderError, setOrderError] = useState(null)
 
@@ -48,7 +48,10 @@ function OrdererDataInner() {
       .then((data) => {
         if (cancelled) return
         setOrder(data)
-        setGuest({ guest_name: data.guest_name || '' })
+        setGuest({
+          guest_name: data.guest_name || '',
+          guest_phone: data.guest_phone || user.phone || '',
+        })
       })
       .catch((err) => {
         if (!cancelled) setOrderError(err.message || 'Pesanan tidak ditemukan.')
@@ -74,12 +77,16 @@ function OrdererDataInner() {
     if (!isEdit && user && ready && detailed.length === 0) router.replace('/keranjang')
   }, [isEdit, user, ready, detailed.length, router])
 
-  // Pre-fill name from the logged-in account as a convenience for a fresh
-  // order — still editable. Edit mode pre-fills from the order instead.
+  // Pre-fill name & WhatsApp phone from the logged-in account as a convenience
+  // for a fresh order — still editable. Edit mode pre-fills from the order instead.
   useEffect(() => {
     if (isEdit || !user) return
     // eslint-disable-next-line react-hooks/set-state-in-effect -- prefills from the account once auth resolves, still user-editable
-    setGuest((g) => ({ ...g, guest_name: g.guest_name || user.name || '' }))
+    setGuest((g) => ({
+      ...g,
+      guest_name: g.guest_name || user.name || '',
+      guest_phone: g.guest_phone || user.phone || '',
+    }))
   }, [isEdit, user])
 
   if (!authReady || !user) return null
@@ -91,9 +98,13 @@ function OrdererDataInner() {
     peekedIds && peekedIds.length > 0
       ? detailed.filter((it) => peekedIds.includes(it.cartItemId))
       : detailed
-  const isEventOnly =
-    !isEdit && checkoutItems.length > 0 && checkoutItems.every((it) => it.itemType === 'event')
-  const isFreeOnly = isEventOnly && checkoutItems.every((it) => (it.price ?? 0) === 0)
+  const hasEvent = isEdit
+    ? Boolean(order?.has_event_items || order?.items?.some((it) => it.item_type === 'event'))
+    : checkoutItems.some((it) => it.itemType === 'event')
+  const isEventOnly = isEdit
+    ? Boolean(order?.is_event_only)
+    : checkoutItems.length > 0 && checkoutItems.every((it) => it.itemType === 'event')
+  const isFreeOnly = !isEdit && isEventOnly && checkoutItems.every((it) => (it.price ?? 0) === 0)
 
   if (isEdit && orderError) {
     return (
@@ -120,19 +131,26 @@ function OrdererDataInner() {
       setError('Nama wajib diisi.')
       return
     }
+    if (hasEvent && !guest.guest_phone.trim()) {
+      setError('Nomor WhatsApp wajib diisi untuk pendaftaran kegiatan.')
+      return
+    }
 
     setBusy(true)
     try {
+      const payload = {
+        guest_name: guest.guest_name.trim(),
+        ...(guest.guest_phone.trim() ? { guest_phone: guest.guest_phone.trim() } : {}),
+      }
+
       if (isEdit) {
-        const updated = await api.orders.update(editOrderNo, {
-          guest_name: guest.guest_name,
-        })
+        const updated = await api.orders.update(editOrderNo, payload)
         setCachedOrder(updated)
         router.push(`/bayar?order_no=${encodeURIComponent(editOrderNo)}`)
       } else {
         const cartItemIds = takeSelectedCartItemIds()
         const created = await api.orders.create({
-          guest_name: guest.guest_name,
+          ...payload,
           ...(cartItemIds && cartItemIds.length > 0 ? { cart_item_ids: cartItemIds } : {}),
         })
         setCachedOrder(created)
@@ -180,6 +198,23 @@ function OrdererDataInner() {
               placeholder="Nama Anda"
             />
           </div>
+
+          {hasEvent && (
+            <div className="field">
+              <label htmlFor="guest_phone">No. WhatsApp Aktif</label>
+              <input
+                id="guest_phone"
+                type="tel"
+                required
+                value={guest.guest_phone}
+                onChange={(e) => setGuest({ ...guest, guest_phone: e.target.value })}
+                placeholder="08xxxxxxxxxx"
+              />
+              <small className="field__hint">
+                Wajib diisi untuk verifikasi peserta &amp; koordinasi panitia di lokasi kegiatan.
+              </small>
+            </div>
+          )}
 
           {!isEdit && (
             <p className="pay-section-hint">
