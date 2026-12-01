@@ -27,6 +27,7 @@ import { setCachedOrder } from '../../../lib/checkoutOrderCache'
 
 const fmtDate = (iso) =>
   new Intl.DateTimeFormat('id-ID', {
+    timeZone: 'Asia/Jakarta',
     day: 'numeric',
     month: 'long',
     year: 'numeric',

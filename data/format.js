@@ -13,10 +13,13 @@ export const formatIDR = (value) =>
 /** Format a plain count with Indonesian thousand separators, e.g. 1500 → "1.500". */
 export const formatCount = (value) => new Intl.NumberFormat('id-ID').format(value ?? 0)
 
-/** Format an ISO date/time as e.g. "12 Agustus 2026, 09.00". */
+const WIB_TIMEZONE = 'Asia/Jakarta'
+
+/** Format an ISO date/time in WIB, e.g. "12 Agustus 2026 pukul 09.00". */
 export const formatEventDate = (iso) =>
   iso
     ? new Intl.DateTimeFormat('id-ID', {
+        timeZone: WIB_TIMEZONE,
         day: 'numeric',
         month: 'long',
         year: 'numeric',
@@ -25,18 +28,23 @@ export const formatEventDate = (iso) =>
       }).format(new Date(iso))
     : null
 
-/** Format an ISO date only, e.g. "12 Agustus 2026". */
+/** Format an ISO date only in WIB, e.g. "12 Agustus 2026". */
 export const formatEventDay = (iso) =>
   iso
     ? new Intl.DateTimeFormat('id-ID', {
+        timeZone: WIB_TIMEZONE,
         day: 'numeric',
         month: 'long',
         year: 'numeric',
       }).format(new Date(iso))
     : null
 
-/** Compact ISO date for tight spaces (badges), e.g. "12 Agu". */
+/** Compact ISO date in WIB for tight spaces (badges), e.g. "12 Agu". */
 export const formatEventShortDate = (iso) =>
   iso
-    ? new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short' }).format(new Date(iso))
+    ? new Intl.DateTimeFormat('id-ID', {
+        timeZone: WIB_TIMEZONE,
+        day: 'numeric',
+        month: 'short',
+      }).format(new Date(iso))
     : null

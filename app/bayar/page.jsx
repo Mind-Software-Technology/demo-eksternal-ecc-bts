@@ -183,6 +183,7 @@ function PaymentInner() {
   const dueLabel = useMemo(
     () =>
       new Intl.DateTimeFormat('id-ID', {
+        timeZone: 'Asia/Jakarta',
         day: 'numeric',
         month: 'long',
         year: 'numeric',
